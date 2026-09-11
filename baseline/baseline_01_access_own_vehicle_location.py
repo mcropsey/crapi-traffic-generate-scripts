@@ -62,8 +62,10 @@ def main():
     print(f"[+] Found {len(vehicles)} vehicle(s)")
 
     vehicle = vehicles[0]
-    vehicle_id = vehicle.get("id")
-    print(f"[*] Accessing own vehicle location...")
+    # The location endpoint requires the vehicle UUID (path param 'vehicleId'),
+    # not the integer DB id.
+    vehicle_id = vehicle.get("uuid") or vehicle.get("id")
+    print(f"[*] Accessing own vehicle location (uuid={vehicle_id})...")
     loc = get_vehicle_location(base_url, token, vehicle_id)
     if loc:
         vl = loc.get("vehicleLocation", {})

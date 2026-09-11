@@ -20,7 +20,9 @@ def login(base_url: str, email: str, password: str, timeout: float = 15) -> Opti
 def get_orders(base_url: str, token: str, timeout: float = 15) -> List[Dict[str, Any]]:
     headers = {"Authorization": f"Bearer {token}"}
     try:
-        r = requests.get(f"{base_url.rstrip('/')}/workshop/api/shop/orders",
+        # The list endpoint is /orders/all (returns {"orders": [...]}); the bare
+        # /orders path is POST-only (create order).
+        r = requests.get(f"{base_url.rstrip('/')}/workshop/api/shop/orders/all",
                         headers=headers, timeout=timeout).json()
         return r.get("orders") or []
     except:

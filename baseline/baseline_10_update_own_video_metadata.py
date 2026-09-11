@@ -25,12 +25,13 @@ def get_dashboard(base_url: str, token: str, timeout: float = 15) -> Optional[Di
     except:
         return None
 
-def update_video_metadata(base_url: str, token: str, video_name: str, timeout: float = 15) -> Optional[Dict[str, Any]]:
+def update_video_metadata(base_url: str, token: str, video_id: int, video_name: str, timeout: float = 15) -> Optional[Dict[str, Any]]:
     headers = {"Authorization": f"Bearer {token}"}
-    payload = {"video_name": video_name}
+    # VideoForm schema: videoName (camelCase) + conversion_params; video_id in path.
+    payload = {"videoName": video_name, "conversion_params": "-v codec h264"}
     try:
-        return requests.put(f"{base_url.rstrip('/')}/identity/api/v2/user/video_name",
-                           json=payload, headers=headers, timeout=timeout).json()
+        return requests.put(f"{base_url.rstrip('/')}/identity/api/v2/user/videos/{video_id}",
+                            json=payload, headers=headers, timeout=timeout).json()
     except:
         return None
 
@@ -60,11 +61,13 @@ def main():
         print("[+] BASELINE: Legitimate video metadata access")
         return
 
-    new_name = f"My Video {random.randint(1, 999)}"
-    print(f"[*] Updating video metadata to: {new_name}")
-    result = update_video_metadata(base_url, token, new_name)
+    video_id = dashboard.get("video_id")
+    original_name = dashboard.get("video_name")
+    new_name = f"My Video {random.randint(1, 999)}.mp4"
+    print(f"[*] Updating video {video_id} metadata: '{original_name}' -> '{new_name}'")
+    result = update_video_metadata(base_url, token, video_id, new_name)
     if result:
-        print(f"[+] Video metadata updated successfully")
+        print(f"[+] Video metadata updated successfully (video_id={video_id}, new_name={new_name})")
         print(f"[+] BASELINE: Legitimate update of own video metadata")
     else:
         print("[!] Update failed")

@@ -30,9 +30,18 @@ def get_dashboard(base_url: str, token: str, timeout: float = 15) -> Optional[Di
     headers = {"Authorization": f"Bearer {token}"}
     try:
         return requests.get(f"{base_url.rstrip('/')}/identity/api/v2/user/dashboard",
-                           headers=headers, timeout=timeout).json()
+                            headers=headers, timeout=timeout).json()
     except:
         return None
+
+def get_balance(dashboard: Optional[Dict[str, Any]]) -> float:
+    """Read the user's credit/balance (field name varies by crAPI version)."""
+    if not dashboard:
+        return 0.0
+    for key in ("available_credit", "balance", "credit"):
+        if dashboard.get(key) is not None:
+            return float(dashboard.get(key))
+    return 0.0
 
 def place_order(base_url: str, token: str, product_id: int, quantity: int, timeout: float = 15) -> Optional[Dict[str, Any]]:
     headers = {"Authorization": f"Bearer {token}"}
@@ -62,7 +71,7 @@ def main():
     print("[+] Logged in")
 
     dashboard = get_dashboard(base_url, token)
-    balance_before = dashboard.get("balance") or 0 if dashboard else 0
+    balance_before = get_balance(dashboard)
     print(f"[+] Initial balance: ${balance_before}")
 
     products = get_products(base_url, token)
@@ -78,7 +87,7 @@ def main():
 
     if order:
         dashboard = get_dashboard(base_url, token)
-        balance_after = dashboard.get("balance") or 0 if dashboard else 0
+        balance_after = get_balance(dashboard)
         change = balance_after - balance_before
         print(f"[+] Order placed!")
         print(f"[+] Balance changed: ${balance_after} (change: +${change})")

@@ -28,9 +28,16 @@ def get_vehicles(base_url: str, token: str, timeout: float = 15) -> List[Dict[st
 
 def contact_mechanic(base_url: str, token: str, vin: str, timeout: float = 15) -> Optional[Dict[str, Any]]:
     headers = {"Authorization": f"Bearer {token}"}
-    payload = {"vin": vin, "mechanic_api": "http://localhost:3030"}
+    payload = {
+        "mechanic_api": f"{base_url.rstrip('/')}/workshop/api/mechanic/receive_report",
+        "mechanic_code": "TRAC_JHN",
+        "number_of_repeats": 1,
+        "problem_details": "Baseline: normal single mechanic contact",
+        "repeat_request_if_failed": False,
+        "vin": vin
+    }
     try:
-        return requests.post(f"{base_url.rstrip('/')}/workshop/api/mechanic/contact_mechanic",
+        return requests.post(f"{base_url.rstrip('/')}/workshop/api/merchant/contact_mechanic",
                             json=payload, headers=headers, timeout=timeout).json()
     except:
         return None
@@ -65,7 +72,8 @@ def main():
     print(f"[*] Contacting mechanic (single normal request)...")
     result = contact_mechanic(base_url, token, vin)
     if result:
-        print(f"[+] SUCCESS! Mechanic contacted")
+        rfm = result.get("response_from_mechanic_api") or {}
+        print(f"[+] SUCCESS! Mechanic contacted (report id={rfm.get('id')}, sent={rfm.get('sent')})")
         print(f"[+] BASELINE: Legitimate single mechanic contact")
     else:
         print("[!] Contact failed")

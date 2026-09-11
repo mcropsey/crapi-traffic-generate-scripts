@@ -35,6 +35,15 @@ def place_order(base_url: str, token: str, product_id: int, quantity: int, timeo
     except:
         return None
 
+def get_credit(base_url: str, token: str, timeout: float = 15) -> Optional[float]:
+    headers = {"Authorization": f"Bearer {token}"}
+    try:
+        d = requests.get(f"{base_url.rstrip('/')}/identity/api/v2/user/dashboard",
+                        headers=headers, timeout=timeout).json()
+        return d.get("available_credit")
+    except:
+        return None
+
 def main():
     parser = argparse.ArgumentParser(description="Baseline 8: Normal Purchase")
     parser.add_argument("--config", default="../crapi_config.yaml")
@@ -62,14 +71,17 @@ def main():
     product = random.choice(products)
     product_id = product.get("id")
     quantity = random.randint(1, 3)
-    print(f"[*] Placing order: {product.get('name')} x{quantity}")
+    print(f"[*] Placing order: {product.get('name')} x{quantity} (price={product.get('price')})")
 
+    before = get_credit(base_url, token)
     order = place_order(base_url, token, product_id, quantity)
-    if order:
-        print(f"[+] Order placed successfully")
+    after = get_credit(base_url, token)
+    if before is not None and after is not None and after < before:
+        print(f"[+] Order placed successfully (credit {before} -> {after})")
         print(f"[+] BASELINE: Legitimate purchase with positive quantity")
     else:
-        print("[!] Order failed")
+        print(f"[*] Order did not go through (before={before}, after={after}, resp={order})")
+        print(f"[!] e.g. insufficient credit for the chosen product")
 
 if __name__ == "__main__":
     main()

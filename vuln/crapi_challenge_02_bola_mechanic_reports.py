@@ -92,7 +92,8 @@ def main():
     for report_id in range(args.start_id, args.start_id + args.count):
         report = get_mechanic_report(base_url, token, report_id)
         if report and "status" in report:
-            user = report.get("user_email") or "unknown"
+            owner = ((report.get("vehicle") or {}).get("owner") or {})
+            user = owner.get("email") or report.get("user_email") or "unknown"
             found_reports.append((report_id, user))
             print(f"[+] Report {report_id}: {user}")
         time.sleep(0.2)

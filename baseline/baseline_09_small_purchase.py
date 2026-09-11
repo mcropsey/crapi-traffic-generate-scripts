@@ -35,6 +35,15 @@ def place_order(base_url: str, token: str, product_id: int, quantity: int, timeo
     except:
         return None
 
+def get_credit(base_url: str, token: str, timeout: float = 15) -> Optional[float]:
+    headers = {"Authorization": f"Bearer {token}"}
+    try:
+        d = requests.get(f"{base_url.rstrip('/')}/identity/api/v2/user/dashboard",
+                        headers=headers, timeout=timeout).json()
+        return d.get("available_credit")
+    except:
+        return None
+
 def main():
     parser = argparse.ArgumentParser(description="Baseline 9: Small Purchase")
     parser.add_argument("--config", default="../crapi_config.yaml")
@@ -59,17 +68,29 @@ def main():
     if not products:
         print("[!] No products found"); sys.exit(1)
 
-    product = random.choice(products)
+    # "small purchase": pick a genuinely small, affordable item (<= $30) so the
+    # legitimate purchase actually goes through on a standard $100 credit balance.
+    def _price(p):
+        try:
+            return float(p.get("price"))
+        except (TypeError, ValueError):
+            return 0.0
+    small = [p for p in products if _price(p) <= 30]
+    pool = small or products
+    product = random.choice(pool)
     product_id = product.get("id")
     quantity = 1
-    print(f"[*] Placing small order: {product.get('name')} x{quantity}")
+    print(f"[*] Placing small order: {product.get('name')} x{quantity} (price={product.get('price')})")
 
+    before = get_credit(base_url, token)
     order = place_order(base_url, token, product_id, quantity)
-    if order:
-        print(f"[+] Order placed successfully")
+    after = get_credit(base_url, token)
+    if before is not None and after is not None and after < before:
+        print(f"[+] Order placed successfully (credit {before} -> {after})")
         print(f"[+] BASELINE: Legitimate small purchase")
     else:
-        print("[!] Order failed")
+        print(f"[*] Order did not go through (before={before}, after={after}, resp={order})")
+        print(f"[!] e.g. insufficient credit for the chosen product")
 
 if __name__ == "__main__":
     main()

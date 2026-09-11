@@ -12,9 +12,15 @@ Flow per user (repeated for N cycles):
 
 This teaches an API security solution the expected behaviour so that
 changing report_id to other users’ IDs later stands out as abnormal.
+
+Each iteration audits ownership: the JWT `sub` (decoded, unverified) is
+compared against the report's `vehicle.owner.email`. A mismatch would
+indicate a BOLA and is reported loudly.
 """
 
 import argparse
+import base64
+import json
 import sys
 import time
 from pathlib import Path
@@ -50,6 +56,30 @@ def login(base_url: str, email: str, password: str, timeout: float = 15) -> Opti
             except Exception:
                 pass
         return None
+
+
+def decode_jwt_sub(token: str) -> Optional[str]:
+    """
+    Decode (without verifying) the JWT payload and return the `sub` claim.
+    Used for ownership auditing: it identifies the authenticated principal
+    that a token grants, so each report fetch can be tied to a user.
+    """
+    try:
+        payload = token.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(payload))
+        return claims.get("sub")
+    except Exception:
+        return None
+
+
+def report_owner(report: Optional[Dict[str, Any]]) -> Optional[str]:
+    """Extract the owning user's email from a mechanic_report response."""
+    if not report:
+        return None
+    vehicle = report.get("vehicle") or {}
+    owner = vehicle.get("owner") or {}
+    return owner.get("email")
 
 
 def get_vehicles(base_url: str, token: str, timeout: float = 15) -> List[Dict[str, Any]]:
@@ -216,6 +246,7 @@ def main():
         "Tire pressure warning keeps appearing.",
     ]
 
+    mismatches = 0
     for cycle in range(1, args.cycles + 1):
         print(f"\n=== Cycle {cycle}/{args.cycles} ===")
         for idx, email in enumerate(emails):
@@ -226,6 +257,9 @@ def main():
             if not token:
                 print("  Skipping (login failed)")
                 continue
+            # Audit: who does this token identify? (unverified decode, logging only)
+            sub = decode_jwt_sub(token)
+            print(f"  JWT sub : {sub}")
             time.sleep(args.delay * 0.4)
 
             # 2. Own vehicles → VIN
@@ -272,16 +306,29 @@ def main():
             # 5. Fetch ONLY the report that belongs to this user
             report = get_own_report(base_url, token, report_id, timeout=args.timeout)
             if report:
-                # Just confirm we got something; do not print sensitive data
                 status = report.get("status") or report.get("problem_details", "")[:40]
-                print(f"  Fetched own report OK (status/snippet: {status})")
+                owner = report_owner(report)
+                # Ownership guard: the report's owner must match the JWT subject.
+                # A mismatch here would be a BOLA (reading another user's report).
+                if owner and sub and owner != sub:
+                    mismatches += 1
+                    print(f"  [!] OWNERSHIP MISMATCH: report {report_id} owner={owner} but JWT sub={sub}")
+                elif owner:
+                    print(f"  Fetched own report OK (id={report_id}, owner={owner} == sub, status: {status})")
+                else:
+                    print(f"  Fetched own report OK (id={report_id}, no owner field, status: {status})")
             else:
                 print("  Failed to fetch own report")
 
             # 6. Discard token (JWT – just drop it)
             time.sleep(args.delay)
 
-    print("\nDone – normal mechanic-report traffic generated.")
+    print("\n" + "-" * 60)
+    if mismatches:
+        print(f"Done – {mismatches} OWNERSHIP MISMATCH(ES) detected (see above).")
+    else:
+        print("Done – normal mechanic-report traffic generated.")
+        print("Ownership check: every report fetched was owned by the requesting JWT subject.")
 
 
 if __name__ == "__main__":

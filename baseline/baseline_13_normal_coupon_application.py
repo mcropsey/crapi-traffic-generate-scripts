@@ -2,7 +2,7 @@
 """Baseline 13: Normal coupon application"""
 import argparse, sys, time, random
 from pathlib import Path
-from typing import Optional, List, Dict, Any
+from typing import Optional, Dict, Any
 import requests, yaml
 
 def load_config(path: str) -> dict:
@@ -17,21 +17,29 @@ def login(base_url: str, email: str, password: str, timeout: float = 15) -> Opti
     except:
         return None
 
-def get_orders(base_url: str, token: str, timeout: float = 15) -> List[Dict[str, Any]]:
+def validate_coupon(base_url: str, token: str, coupon_code: str, timeout: float = 15) -> Optional[Dict[str, Any]]:
     headers = {"Authorization": f"Bearer {token}"}
     try:
-        r = requests.get(f"{base_url.rstrip('/')}/workshop/api/shop/orders",
-                        headers=headers, timeout=timeout).json()
-        return r.get("orders") or []
+        return requests.post(f"{base_url.rstrip('/')}/community/api/v2/coupon/validate-coupon",
+                            json={"coupon_code": coupon_code}, headers=headers, timeout=timeout).json()
     except:
-        return []
+        return None
 
-def apply_coupon(base_url: str, token: str, coupon_code: str, order_id: int, timeout: float = 15) -> Optional[Dict[str, Any]]:
+def apply_coupon(base_url: str, token: str, coupon_code: str, amount: int, timeout: float = 15) -> Optional[Dict[str, Any]]:
     headers = {"Authorization": f"Bearer {token}"}
-    payload = {"coupon_code": coupon_code, "order_id": order_id}
+    # ApplyCouponRequest requires: amount (int) + coupon_code (string).
+    payload = {"coupon_code": coupon_code, "amount": amount}
     try:
         return requests.post(f"{base_url.rstrip('/')}/workshop/api/shop/apply_coupon",
                             json=payload, headers=headers, timeout=timeout).json()
+    except:
+        return None
+
+def get_dashboard(base_url: str, token: str, timeout: float = 15) -> Optional[Dict[str, Any]]:
+    headers = {"Authorization": f"Bearer {token}"}
+    try:
+        return requests.get(f"{base_url.rstrip('/')}/identity/api/v2/user/dashboard",
+                           headers=headers, timeout=timeout).json()
     except:
         return None
 
@@ -55,27 +63,29 @@ def main():
     print("[+] Logged in")
     time.sleep(0.5)
 
-    orders = get_orders(base_url, token)
-    if not orders:
-        print("[+] User has no orders (skipping coupon application)")
-        print("[+] BASELINE: Legitimate coupon system access")
-        return
-
-    order = orders[0]
-    order_id = order.get("id")
     coupon_code = "TRAC075"
-    print(f"[*] Applying coupon {coupon_code} to order {order_id}")
-
-    result = apply_coupon(base_url, token, coupon_code, order_id)
-    if result:
-        if "error" not in result.get("message", "").lower():
-            print(f"[+] Coupon applied successfully")
-            print(f"[+] BASELINE: Legitimate coupon application")
-        else:
-            print(f"[*] Coupon application: {result.get('message')}")
-            print(f"[+] BASELINE: Legitimate coupon application attempt")
+    print(f"[*] Validating coupon {coupon_code}...")
+    vres = validate_coupon(base_url, token, coupon_code)
+    amount = None
+    if vres and vres.get("amount") is not None:
+        amount = int(vres.get("amount"))
+        print(f"[+] Coupon valid, amount={amount}")
     else:
-        print("[!] Request failed")
+        print(f"[!] Coupon validation failed: {vres}")
+        sys.exit(1)
+
+    dash_before = get_dashboard(base_url, token)
+    credit_before = dash_before.get("available_credit") if dash_before else None
+    print(f"[*] Credit before: {credit_before}")
+
+    print(f"[*] Applying coupon {coupon_code} (amount={amount})...")
+    result = apply_coupon(base_url, token, coupon_code, amount)
+    if result and result.get("credit") is not None:
+        print(f"[+] Coupon applied successfully, credit now={result.get('credit')}")
+        print(f"[+] BASELINE: Legitimate coupon application")
+    else:
+        print(f"[*] Coupon application result: {result}")
+        print(f"[+] BASELINE: Legitimate coupon application attempt")
 
 if __name__ == "__main__":
     main()

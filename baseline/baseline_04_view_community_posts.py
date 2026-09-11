@@ -51,7 +51,7 @@ def main():
         print(f"[+] Retrieved {len(posts)} posts")
         for post in posts[:3]:
             author = post.get("author", {})
-            print(f"  - By {author.get('name')}: {post.get('content', '')[:50]}...")
+            print(f"  - By {author.get('nickname') or author.get('email')}: {post.get('content', '')[:50]}...")
         print(f"[+] BASELINE: Legitimate community post viewing")
     else:
         print(f"[!] No posts retrieved")

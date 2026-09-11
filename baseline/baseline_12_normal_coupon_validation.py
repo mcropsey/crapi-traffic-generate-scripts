@@ -21,7 +21,7 @@ def validate_coupon(base_url: str, token: str, coupon_code: str, timeout: float 
     headers = {"Authorization": f"Bearer {token}"}
     payload = {"coupon_code": coupon_code}
     try:
-        return requests.post(f"{base_url.rstrip('/')}/workshop/api/shop/validate_coupon",
+        return requests.post(f"{base_url.rstrip('/')}/community/api/v2/coupon/validate-coupon",
                             json=payload, headers=headers, timeout=timeout).json()
     except:
         return None
@@ -49,13 +49,12 @@ def main():
     coupon_code = "TRAC075"
     print(f"[*] Validating coupon: {coupon_code}")
     result = validate_coupon(base_url, token, coupon_code)
-    if result:
-        if "error" not in result.get("message", "").lower():
-            print(f"[+] Coupon validation successful")
-            print(f"[+] Discount amount: {result.get('amount')}")
-            print(f"[+] BASELINE: Legitimate coupon validation")
-        else:
-            print(f"[*] Coupon invalid: {result.get('message')}")
+    if result and (result.get("amount") is not None or result.get("coupon_code")):
+        print(f"[+] Coupon validation successful")
+        print(f"[+] Coupon: {result.get('coupon_code')}, Discount amount: {result.get('amount')}")
+        print(f"[+] BASELINE: Legitimate coupon validation")
+    elif result:
+        print(f"[*] Coupon invalid: {result}")
     else:
         print("[!] Validation failed")
 
