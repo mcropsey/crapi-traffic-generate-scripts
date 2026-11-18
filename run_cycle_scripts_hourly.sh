@@ -1,8 +1,8 @@
 #!/bin/bash
 # Run all cycle scripts once per hour at bottom of the hour (30 minutes past)
-# Logs to /var/log/crapi_cycle.log
+# Logs to /home/mcropsey/crapi-traffic/logs/crapi_cycle.log
 
-LOG_FILE="/var/log/crapi_cycle.log"
+LOG_FILE="/home/mcropsey/crapi-traffic/logs/crapi_cycle.log"
 CYCLE_DIR="/home/mcropsey/crapi-traffic"
 TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
 
@@ -25,7 +25,7 @@ TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
             continue
         fi
 
-        if timeout 30 python3 "$script" > /dev/null 2>&1; then
+        if timeout 120 python3 "$script" > /dev/null 2>&1; then
             echo "[$TIMESTAMP] $script: SUCCESS"
         else
             echo "[$TIMESTAMP] $script: FAILED/TIMEOUT"
