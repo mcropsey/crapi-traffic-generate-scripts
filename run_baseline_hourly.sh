@@ -1,8 +1,8 @@
 #!/bin/bash
 # Run all baseline scripts once per hour
-# Logs to /var/log/crapi_baseline.log
+# Logs to /home/mcropsey/crapi-traffic/logs/crapi_baseline.log
 
-LOG_FILE="/var/log/crapi_baseline.log"
+LOG_FILE="/home/mcropsey/crapi-traffic/logs/crapi_baseline.log"
 BASELINE_DIR="/home/mcropsey/crapi-traffic/baseline"
 TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
 

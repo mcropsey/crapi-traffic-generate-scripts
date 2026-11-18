@@ -1,6 +1,6 @@
 # crAPI Challenge Scripts Index
 
-All challenge scripts are numbered 01-15 to match the official crAPI challenge documentation.
+All challenge scripts are numbered 01-17 to match the official crAPI challenge documentation.
 
 ## Overview
 
@@ -94,6 +94,18 @@ All challenge scripts are numbered 01-15 to match the official crAPI challenge d
 - **Description**: Forge valid JWT tokens using unsigned or weak algorithms
 - **Usage**: `python3 crapi_challenge_15_jwt_forgery.py --target-email mike2@my.lab`
 
+### Challenge 16: BOLA Attempt - Vehicle Location (Unsuccessful)
+- **File**: `crapi_challenge_16_bola_vehicle_location_unsuccessful.py`
+- **Vulnerability**: Broken Object Level Authorization (BOLA) - attempt only
+- **Description**: Attempt BOLA on vehicle location by guessing random/mutated vehicle IDs; all guesses are rejected (404/400) so no other user's data is accessed
+- **Usage**: `python3 crapi_challenge_16_bola_vehicle_location_unsuccessful.py --count 20`
+
+### Challenge 17: BOLA Attempt - Mechanic Reports (Unsuccessful)
+- **File**: `crapi_challenge_17_bola_mechanic_reports_unsuccessful.py`
+- **Vulnerability**: Broken Object Level Authorization (BOLA) - attempt only
+- **Description**: Attempt BOLA on mechanic reports by guessing random out-of-range report IDs; all guesses are rejected so no other user's reports are accessed
+- **Usage**: `python3 crapi_challenge_17_bola_mechanic_reports_unsuccessful.py --count 20`
+
 ## Common Options
 
 All scripts support:
@@ -103,7 +115,7 @@ All scripts support:
 
 ```bash
 # Test each challenge to identify vulnerabilities
-for i in {01..15}; do
+for i in {01..17}; do
     python3 crapi_challenge_${i}_*.py --help
 done
 ```
