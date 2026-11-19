@@ -114,4 +114,20 @@ at_seed:
   users:
     - mike1@my.lab
     - mike2@my.lab
+    - mike3@my.lab
+
+  # Store credit (USD) the AT users are reset to on every re-seed. AT scans
+  # place real orders, so credit drains; with too little, the order APIs drop
+  # to partial coverage.
+  credit: 1000
+
+
+# ── crapi_db ────────────────────────────────────────────────────────────────
+# Used ONLY by crapi_reinit_seed.sh to apply crapi_db_fixes.sql (ID-sequence
+# triggers) and reset the AT users' credit inside crAPI's Postgres container.
+# Needs passwordless ssh to ssh_host and passwordless sudo podman there.
+# Leave ssh_host empty to skip the DB step.
+crapi_db:
+  ssh_host: "mcropsey@192.168.1.101"
+  container: "postgresdb"
 

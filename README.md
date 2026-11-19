@@ -15,6 +15,7 @@ specific detection patterns that show up as findings.
 | `crapi_seed_users_cars_forums.py` | One-time setup: creates the lab users, vehicles, and forum posts. |
 | `crapi_seed_parts.py` | Adds shop products (idempotent; skips parts that already exist). |
 | `crapi_seed_videos.py` | Uploads a profile video for each user. |
+| `crapi_db_fixes.sql` | DB trigger that stops mechanic signups from breaking user signup (applied by the wrapper). |
 | `crapi_seed_at_data.py` | Makes the Akamai Active Testing users (`at_seed.users`) scan-ready: repairs their password, and ensures a vehicle, video, order and mechanic report. |
 | `crapi_traffic.py` | The traffic generator. |
 | `crapi_config.yaml` | All options live here — edit this, not the scripts. |
@@ -134,14 +135,26 @@ the logged-in account. An AT scan or coverage check that exercises them with mik
 accounts' credentials (seen 2026-11-18). In the AT crAPI environment both APIs are set to scan scope
 **never_contact**. The repair step is the safety net.
 
-**Signup "duplicate key … user_login_pkey":** after a DB restore, crAPI's `user_login_id_seq` can lag behind the
-table. The user seed retries signup until the sequence passes the existing IDs, because every failed insert advances
-it. The permanent fix on the crAPI host (Postgres container `postgresdb`, DB `crapi`):
+**Signup "duplicate key … user_login_pkey" (root cause found 2026-11-18):** crAPI has two services inserting into
+`user_login`. The Java identity service (user signup) takes IDs from `user_login_id_seq`. The Python workshop service
+(`POST /workshop/api/mechanic/signup`) writes IDs itself and never advances that sequence. Any burst of mechanic
+signups (AT scans, traffic warmup, workshop students) leaves the sequence behind, and then **every user signup fails**.
+In AT, that shows up as signup and login dropping to partial coverage.
 
-```sql
-SELECT setval('user_login_id_seq',  (SELECT max(id) FROM user_login));
-SELECT setval('user_details_id_seq', (SELECT max(id) FROM user_details));
+`crapi_db_fixes.sql` adds an `AFTER INSERT` trigger on `user_login` and `user_details` that keeps each sequence at or above
+`max(id)`. `crapi_reinit_seed.sh` applies it automatically (step 0) over ssh to `crapi_db.ssh_host`, because a
+re-initialize drops it. It needs passwordless ssh plus `sudo -n podman` on the crAPI host. To apply it by hand:
+
+```bash
+ssh mcropsey@192.168.1.101 'sudo podman exec -i postgresdb sh -c "psql -U \$POSTGRES_USER -d crapi"' < crapi_db_fixes.sql
 ```
+
+As a fallback, the user seed also retries signup through duplicate-key errors, because every failed insert still
+advances the sequence.
+
+**Store credit:** AT scans place real orders as the AT users, so their credit drains. Below the cheapest product's
+price, the order APIs drop to partial coverage. The wrapper resets the credit of `at_seed.users` to `at_seed.credit`
+($1000) in the DB on every run.
 
 ## Run
 
