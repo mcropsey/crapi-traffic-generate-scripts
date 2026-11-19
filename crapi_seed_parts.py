@@ -105,8 +105,19 @@ def main():
     if not token:
         print("[!] Login failed"); sys.exit(1)
 
-    success_count = 0
+    # Idempotent: skip parts that already exist so re-running doesn't duplicate them.
+    try:
+        r = requests.get(f"{base_url.rstrip('/')}/workshop/api/shop/products",
+                         headers={"Authorization": f"Bearer {token}"}, timeout=15)
+        existing = {p.get("name") for p in (r.json() or {}).get("products", [])}
+    except Exception:
+        existing = set()
+
+    success_count = skipped = 0
     for i, (name, price, description) in enumerate(parts, 1):
+        if name in existing:
+            skipped += 1
+            continue
         print(f"[{i:02d}] {name}: ${price:.2f} - ", end="", flush=True)
         if create_product(base_url, token, name, price, description):
             print("✓")
@@ -115,7 +126,7 @@ def main():
             print("✗")
         time.sleep(0.2)
 
-    print(f"\n[+] Created {success_count}/{len(parts)} parts")
+    print(f"\n[+] Created {success_count}/{len(parts)} parts ({skipped} already present)")
 
 if __name__ == "__main__":
     main()

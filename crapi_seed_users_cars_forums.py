@@ -102,22 +102,47 @@ def decode_body(raw_data):
     return plain
 
 
+SIGNUP_SEQ_RETRIES = 200   # see register(): duplicate-key retries after a DB restore
+
+
 def register(user):
-    try:
-        r = requests.post(
-            f"{CRAPI_BASE}/identity/api/auth/signup",
-            json={
-                "name":     user["name"],
-                "email":    user["email"],
-                "number":   user["phone"],
-                "password": PASSWORD,
-            },
-            timeout=HTTP_TIMEOUT,
-        )
-    except requests.RequestException as e:
-        print(f"  Register → request error: {e}")
-        return False
-    print(f"  Register → {r.status_code}: {r.text.strip()}")
+    """Sign the user up.
+
+    After a crAPI DB restore/re-init the Postgres sequence user_login_id_seq can
+    lag behind max(user_login.id). Every signup then fails with
+    'duplicate key value violates unique constraint "user_login_pkey"', but each
+    failed INSERT still advances the sequence by one -- so retrying walks it past
+    the existing rows and signup heals itself (no DB access needed).
+    Permanent fix on the crAPI host:
+      SELECT setval('user_login_id_seq',  (SELECT max(id) FROM user_login));
+      SELECT setval('user_details_id_seq', (SELECT max(id) FROM user_details));
+    """
+    r = None
+    for attempt in range(1, SIGNUP_SEQ_RETRIES + 1):
+        try:
+            r = requests.post(
+                f"{CRAPI_BASE}/identity/api/auth/signup",
+                json={
+                    "name":     user["name"],
+                    "email":    user["email"],
+                    "number":   user["phone"],
+                    "password": PASSWORD,
+                },
+                timeout=HTTP_TIMEOUT,
+            )
+        except requests.RequestException as e:
+            print(f"  Register → request error: {e}")
+            return False
+        if "duplicate key" in r.text and "_pkey" in r.text:
+            if attempt == 1:
+                print("  Register → DB id sequence is behind; retrying to advance it...")
+            continue
+        break
+    if attempt > 1:
+        print(f"  Register → sequence advanced after {attempt - 1} duplicate-key retries")
+    print(f"  Register → {r.status_code}: {r.text.strip()[:200]}")
+    if r.status_code == 403 and "already registered" in r.text.lower():
+        return "exists"
     return r.status_code in (200, 201)
 
 
@@ -322,7 +347,11 @@ def main():
         print(f"  Name:  {user['name']}")
         print(f"  Phone: {user['phone']}")
 
-        if not register(user):
+        reg = register(user)
+        if reg == "exists":
+            results.append({**user, "vin": "-", "pin": "-", "post": "-", "status": "⏭️  already registered (skipped)"})
+            continue
+        if not reg:
             results.append({**user, "vin": "N/A", "pin": "N/A", "post": "❌", "status": "❌ FAILED - registration"})
             continue
 

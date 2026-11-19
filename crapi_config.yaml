@@ -100,3 +100,18 @@ http:
   #   Higher -> waits longer on a slow/unresponsive lab before giving up.
   #   Lower  -> fails fast (good on a healthy local lab).
   timeout: 10.0
+
+
+# ── at_seed ─────────────────────────────────────────────────────────────────
+# Used ONLY by crapi_seed_at_data.py (run by crapi_reinit_seed.sh).
+at_seed:
+  # The accounts configured as authentications in the Akamai Active Testing
+  # crAPI app. The script makes sure each one can log in with
+  # known_users.password (repairing it via the OTP reset flow if an AT scan
+  # changed it) and owns a vehicle, video, shop order and mechanic report, so
+  # AT's Coverage Center can reach the object-ID APIs. Keep at least TWO users
+  # (same role) so AT can run cross-user BOLA tests.
+  users:
+    - mike1@my.lab
+    - mike2@my.lab
+

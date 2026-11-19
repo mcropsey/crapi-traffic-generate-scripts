@@ -11,7 +11,11 @@ specific detection patterns that show up as findings.
 
 | File | Purpose |
 |------|---------|
+| `crapi_reinit_seed.sh` | **Run this after re-initializing crAPI.** Runs every seed step below in order and logs to `logs/`. |
 | `crapi_seed_users_cars_forums.py` | One-time setup: creates the lab users, vehicles, and forum posts. |
+| `crapi_seed_parts.py` | Adds shop products (idempotent; skips parts that already exist). |
+| `crapi_seed_videos.py` | Uploads a profile video for each user. |
+| `crapi_seed_at_data.py` | Makes the Akamai Active Testing users (`at_seed.users`) scan-ready: repairs their password, and ensures a vehicle, video, order and mechanic report. |
 | `crapi_traffic.py` | The traffic generator. |
 | `crapi_config.yaml` | All options live here — edit this, not the scripts. |
 | `requirements.txt` | Python dependencies. |
@@ -94,6 +98,50 @@ Requirements for this step:
 
 Run it once per lab. Re-running is harmless — already-registered users just
 report a registration error and are skipped.
+
+## Re-initialize crAPI (full re-seed)
+
+After a crAPI reset/re-init, run one command from this folder:
+
+```bash
+./crapi_reinit_seed.sh
+```
+
+It runs, in order: users/vehicles/posts, then shop parts, then videos, then Active Testing data. A log goes to
+`logs/crapi_reinit_seed_<timestamp>.log`. It exits non-zero if the Active Testing users couldn't be fully seeded.
+Every step is idempotent, so re-running is safe.
+
+### Active Testing data (`crapi_seed_at_data.py`)
+
+Akamai Active Testing scans crAPI as **mike1@my.lab** and **mike2@my.lab** (`at_seed.users` in the config; keep
+at least two of the same role for cross-user BOLA tests). Many crAPI APIs take an object ID, so the scan can only
+reach them if those users own the object. For each AT user the script, idempotently:
+
+| Ensures | Unblocks in AT |
+|---|---|
+| login works with `known_users.password`. If not, it resets it via forget-password, then the OTP from MailHog, then check-otp | everything (see below) |
+| a vehicle (resend_email, then VIN/PIN from MailHog, then add_vehicle) | vehicle/location APIs, contact_mechanic |
+| a profile video | `GET/DELETE /identity/api/v2/user/videos/{id}`, `convert_video` |
+| a shop order (tops up credit with a default coupon if needed) | `GET/PUT /workshop/api/shop/orders/{id}`, `return_order` |
+| a mechanic service report (contact_mechanic with `TRAC_JHN`) | `mechanic_report`, `receive_report` |
+| default coupons `TRAC075/065/125` validate | `validate-coupon`, `apply_coupon` |
+
+The summary prints the VIN, video_id, order_id and report_id, to paste into AT's **Request Editor** if an API still
+shows partial coverage. Run it alone with `python3 crapi_seed_at_data.py [--users a@x b@y]`.
+
+**Why passwords get "repaired":** crAPI's `POST /identity/api/v2/user/reset-password` and `change-email` really change
+the logged-in account. An AT scan or coverage check that exercises them with mike1's or mike2's token changes those
+accounts' credentials (seen 2026-11-18). In the AT crAPI environment both APIs are set to scan scope
+**never_contact**. The repair step is the safety net.
+
+**Signup "duplicate key … user_login_pkey":** after a DB restore, crAPI's `user_login_id_seq` can lag behind the
+table. The user seed retries signup until the sequence passes the existing IDs, because every failed insert advances
+it. The permanent fix on the crAPI host (Postgres container `postgresdb`, DB `crapi`):
+
+```sql
+SELECT setval('user_login_id_seq',  (SELECT max(id) FROM user_login));
+SELECT setval('user_details_id_seq', (SELECT max(id) FROM user_details));
+```
 
 ## Run
 
