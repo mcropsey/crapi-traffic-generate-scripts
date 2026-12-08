@@ -143,10 +143,10 @@ In AT, that shows up as signup and login dropping to partial coverage.
 
 `crapi_db_fixes.sql` adds an `AFTER INSERT` trigger on `user_login` and `user_details` that keeps each sequence at or above
 `max(id)`. `crapi_reinit_seed.sh` applies it automatically (step 0) over ssh to `crapi_db.ssh_host`, because a
-re-initialize drops it. It needs passwordless ssh plus `sudo -n podman` on the crAPI host. To apply it by hand:
+re-initialize drops it. It needs passwordless ssh plus `docker` group membership on the crAPI host (crAPI runs on Docker since 2026-12-03). To apply it by hand:
 
 ```bash
-ssh mcropsey@192.168.1.101 'sudo podman exec -i postgresdb sh -c "psql -U \$POSTGRES_USER -d crapi"' < crapi_db_fixes.sql
+ssh mcropsey@192.168.1.101 'docker exec -i postgresdb sh -c "psql -U \$POSTGRES_USER -d crapi"' < crapi_db_fixes.sql
 ```
 
 As a fallback, the user seed also retries signup through duplicate-key errors, because every failed insert still

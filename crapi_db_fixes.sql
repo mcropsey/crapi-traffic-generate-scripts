@@ -1,6 +1,6 @@
 -- crAPI database fixes, re-applied by crapi_reinit_seed.sh after every re-initialize.
 -- Safe to run repeatedly. Run inside the crAPI Postgres container (DB "crapi"):
---   ssh <crapi-host> 'sudo podman exec -i postgresdb sh -c "psql -U \$POSTGRES_USER -d crapi"' < crapi_db_fixes.sql
+--   ssh <crapi-host> 'docker exec -i postgresdb sh -c "psql -U \$POSTGRES_USER -d crapi"' < crapi_db_fixes.sql
 --
 -- WHY: crAPI has two services inserting into user_login/user_details with
 -- different ID strategies. The Java identity service (user signup) takes IDs

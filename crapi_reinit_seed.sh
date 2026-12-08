@@ -42,7 +42,7 @@ AT_USERS="$(cfg at_seed.users)"; AT_CREDIT="$(cfg at_seed.credit)"
 
 db() {  # run SQL from stdin inside crAPI's Postgres container
     ssh -o BatchMode=yes -o ConnectTimeout=10 "$DB_HOST" \
-        "sudo -n podman exec -i ${DB_CT:-postgresdb} sh -c 'psql -v ON_ERROR_STOP=1 -U \$POSTGRES_USER -d crapi -tA'"
+        "docker exec -i ${DB_CT:-postgresdb} sh -c 'psql -v ON_ERROR_STOP=1 -U \$POSTGRES_USER -d crapi -tA'"
 }
 
 {

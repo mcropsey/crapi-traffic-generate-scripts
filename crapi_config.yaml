@@ -15,12 +15,12 @@ target:
   #   Change this  -> all traffic/enrollment is redirected to the new host.
   #   Must include scheme (http:// or https://). No trailing slash needed.
   #   Examples: https://crapi.cropseyit.com   |   http://localhost:8888
-  base_url: "https://crapi.cropseyit.com"
+  base_url: "http://crapi.cropseyit.com"
 
   # MailHog base URL. Used ONLY by the seed script, which reads the VIN/PIN
   # enrollment emails crAPI sends there in order to add each user's vehicle.
   #   Change this  -> seed script reads mail from a different MailHog instance.
-  mailhog_base: "https://mail.cropseyit.com/"
+  mailhog_base: "http://mail.cropseyit.com/"
 
 
 # ── known_users ─────────────────────────────────────────────────────────────
@@ -125,7 +125,7 @@ at_seed:
 # ── crapi_db ────────────────────────────────────────────────────────────────
 # Used ONLY by crapi_reinit_seed.sh to apply crapi_db_fixes.sql (ID-sequence
 # triggers) and reset the AT users' credit inside crAPI's Postgres container.
-# Needs passwordless ssh to ssh_host and passwordless sudo podman there.
+# Needs passwordless ssh to ssh_host and docker group membership there (crAPI is on Docker since 2026-12-03).
 # Leave ssh_host empty to skip the DB step.
 crapi_db:
   ssh_host: "mcropsey@192.168.1.101"
