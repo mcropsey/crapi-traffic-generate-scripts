@@ -18,6 +18,18 @@ specific detection patterns that show up as findings.
 | `crapi_db_fixes.sql` | DB trigger that stops mechanic signups from breaking user signup (applied by the wrapper). |
 | `crapi_seed_at_data.py` | Makes the Akamai Active Testing users (`at_seed.users`) scan-ready: repairs their password, and ensures a vehicle, video, order and mechanic report. |
 | `crapi_traffic.py` | The traffic generator. |
+| `crapi_learning_warmup.py` | Learning-period warmup: many distinct consumers each walk (almost) every crAPI API, so every API reaches the learning threshold. |
+| `crapi_location_cycle.py` | Normal cycle: login, get own vehicle location, logout, next user. |
+| `crapi_mechanic_cycle.py` | Normal cycle: own vehicles, mechanic list, own mechanic reports. |
+| `crapi_community_cycle.py` | Normal cycle: recent community posts, own posts. |
+| `crapi_coupon_cycle.py` | Normal cycle: get coupon, browse shop products. |
+| `crapi_dashboard_cycle.py` | Normal cycle: user dashboard, profile picture. |
+| `crapi_shop_cycle.py` | Normal cycle: browse products, own order history. |
+| `baseline/` | 15 normal training scripts (one behavior each). |
+| `vuln/` | 17 crAPI challenge scripts (BOLA, broken auth, SSRF, injection, JWT forgery, ...); see `vuln/INDEX.md`. |
+| `run_cycle_scripts_hourly.sh` | Hourly runner for the cycle scripts (logs to `logs/crapi_cycle.log`). |
+| `run_baseline_hourly.sh` | Hourly runner for the baseline scripts (logs to `logs/crapi_baseline.log`). |
+| `crapi-swagger.json` | OWASP crAPI OpenAPI 3.0.1 spec (44 operations). |
 | `crapi_config.yaml` | All options live here — edit this, not the scripts. |
 | `requirements.txt` | Python dependencies. |
 | `README.md` | This file. |
