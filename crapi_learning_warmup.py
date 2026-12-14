@@ -41,6 +41,17 @@ VERBOSE = False
 HOST_HDR = None   # set via --host-header when bypassing Cloudflare
 
 
+def public_ip() -> str:
+    """Random globally-routable IPv4 (no private/reserved ranges). Sensors don't
+    count private 10.x addresses as distinct external consumers, so unauthenticated
+    endpoints stayed at a flat consumer count."""
+    import ipaddress
+    while True:
+        ip = ipaddress.IPv4Address(random.randint(0x01000000, 0xDFFFFFFF))
+        if ip.is_global:
+            return str(ip)
+
+
 def bump(k, code):
     with lock:
         stats.setdefault(k, {})
@@ -55,9 +66,8 @@ class C:
         self.email = f"learn_{uuid.uuid4().hex[:10]}@my.lab"
         self.pw = "Learn" + str(random.randint(1000, 9999)) + "!a"
         self.token = ""
-        a, b = (idx // 254) % 254 + 1, idx % 254 + 1
         self.hdrs = {"User-Agent": random.choice(UAS),
-                     "X-Forwarded-For": f"10.{a}.{b}.{random.randint(2, 250)}"}
+                     "X-Forwarded-For": public_ip()}
 
     def req(self, key, method, path, auth=True, **kw):
         h = dict(self.hdrs)

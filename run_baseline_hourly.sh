@@ -26,3 +26,6 @@ TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
 
     echo "[$TIMESTAMP] Baseline training run complete"
 } >> "$LOG_FILE" 2>&1
+
+# Ongoing learning: new consumers every run (see run_learning_slice.sh)
+"$(dirname "$(readlink -f "$0")")/run_learning_slice.sh"

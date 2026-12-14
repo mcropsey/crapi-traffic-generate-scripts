@@ -219,3 +219,16 @@ learning so the detection patterns actually surface.
   sensor's verdict. Findings are raised by the monitoring platform after the
   learning period completes.
 - Re-running is safe; warmup creates fresh throwaway accounts each time.
+
+## Ongoing learning
+
+Every `run_baseline_hourly.sh` run ends by calling `run_learning_slice.sh`, which
+sends a small batch of new consumers (default 25, set `LEARN_CONSUMERS` to change)
+so the API keeps learning. Each consumer is a fresh signup + email verify + login
+with its own public client IP and token. Log: `logs/learning_slice.log`.
+
+To run one batch by hand:
+
+```
+./run_learning_slice.sh 25
+```
