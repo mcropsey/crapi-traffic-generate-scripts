@@ -8,5 +8,7 @@ cd "$(dirname "$(readlink -f "$0")")"
 N="${1:-${LEARN_CONSUMERS:-25}}"
 PY=python3; [ -x .venv/bin/python3 ] && PY=.venv/bin/python3
 mkdir -p logs
-{ echo "$(date '+%F %T') learning slice: $N new consumers"
-  timeout 900 "$PY" crapi_learning_warmup.py --consumers "$N" --threads 4 2>&1 | tail -45; } >> logs/learning_slice.log
+CRAPI_CONFIG="${CRAPI_CONFIG:-/home/mcropsey/crapi-traffic/crapi_config.yaml}"; export CRAPI_CONFIG
+TAG=$(basename "$CRAPI_CONFIG" .yaml | sed "s/^crapi_config//")   # "" or "_mikec"
+{ echo "$(date '+%F %T') learning slice: $N new consumers ($CRAPI_CONFIG)"
+  timeout 900 "$PY" crapi_learning_warmup.py --config "$CRAPI_CONFIG" --consumers "$N" --threads 4 2>&1 | tail -45; } >> logs/learning_slice${TAG}.log

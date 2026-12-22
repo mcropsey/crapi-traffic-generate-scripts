@@ -39,6 +39,8 @@ TIMEOUT = 15
 stats, lock = {}, threading.Lock()
 VERBOSE = False
 HOST_HDR = None   # set via --host-header when bypassing Cloudflare
+LOC_REPEATS = 1   # --location-repeats
+VEHICLE_ONLY = False   # --vehicle-only
 
 
 def public_ip() -> str:
@@ -176,8 +178,16 @@ def journey(idx):
         vl = js(vr) if isinstance(js(vr), list) else []
         if vl:
             vin = vl[0].get("vin") or vin
-            c.req("vehicle_location", "GET", f"/identity/api/v2/vehicle/{vl[0].get('uuid')}/location")
+            for _ in range(LOC_REPEATS):   # owner re-reads own car: teaches 1 user <-> 1 vehicle
+                c.req("vehicle_location", "GET", f"/identity/api/v2/vehicle/{vl[0].get('uuid')}/location")
+                if LOC_REPEATS > 1:
+                    time.sleep(random.uniform(1.0, 4.0))
+                    if random.random() < 0.3:
+                        c.req("vehicles", "GET", "/identity/api/v2/vehicle/vehicles")
         bump("journey.vehicle", "ok" if vl else "missing")
+        if VEHICLE_ONLY:
+            bump("journey", "done")
+            return
 
         # media
         c.req("pictures", "POST", "/identity/api/v2/user/pictures",
@@ -282,13 +292,17 @@ def journey(idx):
 
 
 def main():
-    global BASE, MAILHOG, VERBOSE, HOST_HDR, PUBLIC, MECH_API
+    global BASE, MAILHOG, VERBOSE, HOST_HDR, PUBLIC, MECH_API, LOC_REPEATS, VEHICLE_ONLY
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                      "crapi_config.yaml"))
     ap.add_argument("--consumers", type=int, default=2500)
     ap.add_argument("--threads", type=int, default=12)
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--location-repeats", type=int, default=1,
+                    help="times each consumer re-reads its OWN vehicle location (BOLA ownership signal)")
+    ap.add_argument("--vehicle-only", action="store_true",
+                    help="stop each journey after signup/vehicle/location (fast ownership warmup)")
     ap.add_argument("--base-url", help="override target, e.g. http://192.168.1.100 (Kong direct, skips Cloudflare limits)")
     ap.add_argument("--host-header", help="Host header to send with --base-url, e.g. crapi.cropseyit.com")
     ap.add_argument("--mechanic-api", help="base URL crAPI itself calls for contact_mechanic "
@@ -304,6 +318,8 @@ def main():
     HOST_HDR = a.host_header
     MECH_API = (a.mechanic_api or PUBLIC).rstrip("/")
     VERBOSE = a.verbose
+    LOC_REPEATS = max(1, a.location_repeats)
+    VEHICLE_ONLY = a.vehicle_only
     print(f"[{time.strftime('%F %T')}] learning warmup: {a.consumers} consumers, "
           f"{a.threads} threads -> {BASE}", flush=True)
     t0 = time.time()
